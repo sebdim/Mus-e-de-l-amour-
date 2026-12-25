@@ -40,7 +40,7 @@ input,textarea{width:100%;font:inherit;padding:8px;margin:4px 0 10px;border:1px 
 <div class="voile" id="pli"><div class="boite"><h2 id="pour"></h2><p id="lettre"></p><p id="signe"></p><button class="fermer">Refermer la lettre</button></div></div>
 <div class="voile" id="edit"><div class="boite"><h2>Personnaliser le musée</h2>
 <label>Pour qui ?<input id="n1"></label><label>De la part de<input id="n2"></label><label>La demande<select id="type" style="width:100%;font:inherit;padding:8px;margin:4px 0 10px"><option value="mariage">Demande en mariage</option><option value="couple">Devenir petite amie</option></select></label><label>La lettre<textarea id="txt" rows="6"></textarea></label><label>Votre chanson (fichier audio de votre téléphone)<input id="mp3" type="file" accept="audio/*"></label><label>Avatar 3D de l’homme (.glb)<input id="a0" type="file" accept=".glb"></label><label>Avatar 3D de la femme (.glb)<input id="a1" type="file" accept=".glb"></label><label>Vos photos (jusqu’à 6)<input id="files" type="file" accept="image/*" multiple></label>
-<label>Visage de l’homme<input id="vh" type="file" accept="image/*"></label><label>Visage de la femme<input id="vf" type="file" accept="image/*"></label><p>Choisissez des portraits de face, bien centrés. Ces changements restent sur cet appareil.</p><button id="vider">Effacer toutes les images</button> <button id="ok">Enregistrer</button> <button class="fermer">Fermer</button></div></div>
+<label>Visage de l’homme<input id="vh" type="file" accept="image/*"></label><label>Visage de la femme<input id="vf" type="file" accept="image/*"></label><p>Choisissez des portraits de face, bien centrés. Ces changements restent sur cet appareil.</p><button id="vider">Effacer toutes les images</button> <button id="figer">Verrouiller : télécharger la version finale</button> <button id="ok">Enregistrer</button> <button class="fermer">Fermer</button></div></div>
 
 <div class="voile" id="finale"><div class="boite" style="text-align:center"><h2>Fin ♥</h2><p>La porte se referme sur notre plus beau secret.</p><button id="revoir">Revoir notre histoire</button> <button class="fermer">Fermer</button></div></div>
 <div class="voile" id="cadrage"><div class="boite" style="text-align:center"><h2>Placez le visage</h2><p>Glissez la photo : les yeux sur la ligne du haut, la bouche sur celle du bas.</p><canvas id="cad" width="256" height="288" style="width:100%;max-width:240px;touch-action:none;background:#000"></canvas><label>Zoom<input id="zoom" type="range" min="1" max="6" step="0.01" value="1.5"></label><button id="valider">Valider ce visage</button> <button class="fermer">Annuler</button></div></div>
@@ -50,6 +50,9 @@ input,textarea{width:100%;font:inherit;padding:8px;margin:4px 0 10px;border:1px 
 const $=i=>document.getElementById(i);
 const data={n1:'mon amour',n2:'Quelqu’un qui t’aime',txt:'Si tu lis ceci, c’est que tu as trouvé les trois cœurs.\n\nJ’ai construit ce musée parce que certaines choses méritent d’être gardées : ton rire, nos conversations, et tout ce qu’il nous reste à vivre.\n\nMerci d’exister.',photos:[]};
 try{Object.assign(data,JSON.parse(localStorage.getItem('musee')||'{}'))}catch(e){}
+const FIGE=/*DONNEES*/null;
+if(FIGE){Object.assign(data,FIGE);$('perso').remove()}
+$('figer').onclick=()=>fetch(location.href,{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const marque='/*DONN'+'EES*/null';if(!t.includes(marque))throw 0;const fige=JSON.stringify(data).replace(/</g,'\\u003c'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t.replace(marque,()=>fige)],{type:'text/html'}));a.download='index.html';a.click();dire('Version finale téléchargée')}).catch(()=>dire('Disponible sur le site GitHub Pages'));
 function dire(t){$('msg').textContent=t;clearTimeout(dire.t);dire.t=setTimeout(()=>$('msg').textContent='',3500)}
 function ouvrir(i){$(i).classList.add('on')}
 document.querySelectorAll('.fermer').forEach(b=>b.onclick=()=>b.closest('.voile').classList.remove('on'));
@@ -69,7 +72,8 @@ $('son').onclick=()=>musique(!joue);
 $('entrer').onclick=()=>{$('accueil').classList.remove('on');musique(true)};
 function brancher(f){musique(false);chanson=new Audio(URL.createObjectURL(f));chanson.loop=true}
 function base(fn){try{const r=indexedDB.open('musee',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>fn(r.result.transaction('s','readwrite').objectStore('s'))}catch(e){}}
-base(s=>{const q=s.get('chanson');q.onsuccess=()=>{if(q.result&&!chanson){const on=joue;brancher(q.result);if(on)musique(true)}}});
+base(s=>{const q=s.get('chanson');q.onsuccess=()=>{if(q.result&&(!chanson||chanson.src.endsWith('musique.mp3'))){const on=joue;brancher(q.result);if(on)musique(true)}}});
+const fournie=new Audio('musique.mp3');fournie.loop=true;fournie.addEventListener('canplay',()=>{if(chanson)return;const on=joue;musique(false);chanson=fournie;if(on)musique(true)},{once:true});
 $('mp3').onchange=()=>{const f=$('mp3').files[0];if(!f)return;brancher(f);musique(true);base(s=>s.put(f,'chanson'));dire('Votre chanson est en place')};
 
 $('perso').onclick=()=>{$('type').value=data.type||'mariage';$('n1').value=data.n1;$('n2').value=data.n2;$('txt').value=data.txt;ouvrir('edit')};
